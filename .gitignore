@@ -13,7 +13,6 @@ private/**
 **/*.lst
 **/*.tsv
 vm_*
-rom
 x*.exe
 x*.com
 *.zip
