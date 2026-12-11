@@ -100,3 +100,8 @@ date10.exe
 /monitor.exe
 /monboot.bin
 /monboot.exe
+/debugrom.exe
+/debugrom.raw
+/debugrom.rom
+/debugx.exe
+/debugx.com

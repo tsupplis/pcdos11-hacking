@@ -83,6 +83,14 @@ def main():
                     raise RuntimeError('DEBUG: EXE relocation did not adjust the immediate word')
             if case == 'opcode_dispatch' and console.count(b':0100 ') != 256:
                 raise RuntimeError('DEBUG: opcode sweep did not reach all 256 entries')
+        shutil.copyfile(ROOT / 'debugx.com', directory / 'help.com')
+        script = b'n input.bin\nl\n?\nd 100 l4\n? extra\nh 1234 1\nq\n'
+        console, _ = execute(directory, 'help.com', script)
+        for command in b'CDEFGHILMNOQRSTUW?':
+            assert re.search(rb'^' + re.escape(bytes([command])) + rb' ', console, re.M), console
+        for expected in (b'WXYZ', b'^ Error', b'1235  1233'):
+            assert expected in console, console
+        print('DEBUG.COM with help: command list, loaded file, invalid argument and return to prompt passed')
     print(f'DEBUG: {len(cases)} original/rebuilt runtime cases matched; all 256 opcode entries decoded')
 
 

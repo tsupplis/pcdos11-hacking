@@ -50,6 +50,9 @@ def source_statements(filename, *, msver=False, boot_only=False, in_boot=False):
             if lower == 'endm':
                 in_macro = False
             continue
+        if lower == 'ifdef debughelp' or (conditions and not all(conditions) and lower.startswith('if ')):
+            conditions.append(False)
+            continue
         if lower in ('if msver', 'if ibmver'):
             conditions.append(msver if lower == 'if msver' else not msver)
             continue

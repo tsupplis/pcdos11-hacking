@@ -123,7 +123,13 @@ exe_initial_ip                  equ 1993h
 exe_initial_cs                  equ 1995h
 exe_relocation_offset           equ 1997h
 hex_buffer_end                  equ 1AD8h
+IFDEF DEBUGHELP
+; The help extension follows the historical scratch area. Reserve 1 KiB
+; before the target PSP so loading a target cannot overwrite help.
+target_psp_offset               equ 1EE0h
+ELSE
 target_psp_offset               equ 1AE0h
+ENDIF
 
 second_default_fcb equ 6Ch
 
@@ -257,7 +263,11 @@ cmd_loop:
                 jmp      short cmd_loop
 
 reject_command:
+IFDEF DEBUGHELP
+                jmpn     check_help
+ELSE
                 jmpn     syntax_error_previous
+ENDIF
 
 ; INT 22h termination entry: regain DEBUG context and report normal target exit.
 
@@ -3627,6 +3637,45 @@ console_input_length                label byte
 
 console_input_text                  label byte
                 db       0Dh
+
+IFDEF DEBUGHELP
+                org 1AE0h
+help_start label byte
+check_help:
+                cmp      al,'?'-'A'       ; dispatch has already subtracted 'A'
+                jne      unknown_command
+                call     require_cmd_end
+                mov      dx,offset help_text
+                mov      ah,9
+                int      21h
+                jmpn     cmd_loop
+unknown_command:
+                jmpn     syntax_error_previous
+
+help_text       db "C range addr          Compare memory",13,10
+                db "D [range]             Dump memory",13,10
+                db "E addr [list]         Enter bytes or edit memory",13,10
+                db "F range list          Fill memory",13,10
+                db "G [=addr] [breaks]    Run with optional breakpoints",13,10
+                db "H value value         Hex sum and difference",13,10
+                db "I port                Read port byte",13,10
+                db "L [addr]              Load named file",13,10
+                db "M range addr          Move memory",13,10
+                db "N filename [args]     Set filename and command tail",13,10
+                db "O port byte           Write port byte",13,10
+                db "Q                     Quit to DOS",13,10
+                db "R [reg]               Show or edit registers (F for flags)",13,10
+                db "S range list          Search memory",13,10
+                db "T [=addr] [count]     Trace instructions",13,10
+                db "U [range]             Disassemble",13,10
+                db "W [addr]              Write named binary file (BX:CX bytes)",13,10
+                db "L/W addr drive sector count   Read/write disk sectors",13,10
+                db "?                     Show help",13,10
+                db "Range: addr [end | L count]. Numbers are hex.",13,10,"$"
+IF ($ - help_start) GT 400h
+                .ERR
+ENDIF
+ENDIF
 
 program ends
 end start

@@ -137,6 +137,50 @@ temporary directory and compares its output with
 `reference/command.com`. This historical build is also part of `check-parity`;
 the normal configured COMMAND build retains its enabled extensions.
 
+The DOS images install `debugx.com` as `DEBUG.COM`. Type `?` at its hyphen
+prompt to list the DOS commands and syntax. Build it with `make debugx.com`.
+The `debug.com` target builds the historical byte-exact version.
+
+### Standalone DEBUG option ROM
+
+Build the 8 KiB IBM PC option ROM with `make debugrom.rom`. The BIOS calls it
+during POST. Its 8088 code and disassembler tables run directly from ROM.
+Run `make run-debugrom` for an interactive 64 KiB VGA session in PCE. The
+target builds the ROM and the boot floppy and runs [debugrom](debugrom) with
+[debugrom.cfg](debugrom.cfg). After building, `./debugrom` launches it directly.
+The ROM is mapped at C800:0000 and the PC DOS base image is mounted as drive A.
+
+Type `?` at the hyphen prompt for the command list and syntax. Addresses and numbers are hexadecimal. The initial
+CS, DS, ES and SS all point to a 2 KiB target area, with IP at 0000 and SP at
+0800. For example, enter these commands in order:
+
+```text
+e 0 b8 34 12 40 90
+u 0 l 5
+g =0 3
+t
+b
+```
+
+`G` stops before `INC AX` with AX=1234. `T` executes it and shows AX=1235.
+`R` displays registers and flags, `R AX` edits AX, and `D` dumps memory.
+`V` lists the CPU reset entry and its far-jump destination (when present), the
+boot-sector address, BIOS data area, IVT base, ROM entry and current target
+CS:IP. It reads the displayed interrupt handlers from the live IVT, including
+INT 19h (BIOS bootstrap).
+`H` prints a hexadecimal sum and difference. `I` and `O` read and write byte
+ports. Breakpoints require writable target bytes. `T` also works on ROM code.
+`F` performs a full BIOS reboot. It clears the warm-start flag and jumps to
+the reset vector. POST runs again and displays a fresh DEBUG ROM prompt.
+`B` restores the interrupt vectors and BIOS stack and returns to POST.
+
+The monitor temporarily reserves 4 KiB at the top of conventional memory,
+split equally between monitor and target. It verifies the upper RAM boundary
+because the bundled PCE BIOS extension reports a minimum of 64 KiB even
+when less memory is installed. On exit it returns the reservation and reports
+the verified size to the BIOS. `make check-debugrom` runs the PCE boot and
+command tests on 64 KiB and 32 KiB machines.
+
 ### FORMAT and SYS floppy runtime checks
 
 Run `make check-floppy-runtime` from the repository root with the usual build

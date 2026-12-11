@@ -4,7 +4,7 @@ system: ibmbio.com ibmdos.com ibmcmd.com msdos.com mscmd.com ibmboot.bin msboot.
 
 utils: ibmsys.com mssys.com ibmedlin.com msedlin.com ibmfmt.com msfmt.com \
        chkdsk.com diskcopy.com diskcomp.com mode.com comp.com filcom.com \
-       debug.com exe2bin.exe ver.com mem.com cls.com time10.com date10.com
+       debug.com debugx.com exe2bin.exe ver.com mem.com cls.com time10.com date10.com
 
 samples: asm.com hex2bin.com trans.com hello.com ballc.com
 
@@ -229,6 +229,15 @@ debug.exe: debug.obj
 
 debug.obj: debug.asm
 	bin\msmasm.exe debug,debug,debug,debug
+
+debugx.com: debugx.exe
+	bin\exe2bin.exe debugx.exe debugx.com
+
+debugx.exe: debugx.obj
+	bin\link.exe debugx,debugx,debugx,debugx,
+
+debugx.obj: debugx.asm debug.asm
+	bin\msmasm.exe debugx,debugx,debugx,debugx
 
 filcom.com: filcom.exe
 	bin\exe2bin.exe filcom.exe filcom.com

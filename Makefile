@@ -4,7 +4,7 @@
 DIST_DISKS=pcdos_full.img pcdos_base.img pcdos_dist.img pcdos_diag.img \
      msdos_full.img msdos_base.img msdos_dist.img msdos_diag.img \
      demos.img turbo.img
-UTILITIES=diskcopy.com diskcomp.com chkdsk.com mode.com comp.com filcom.com debug.com \
+UTILITIES=diskcopy.com diskcomp.com chkdsk.com mode.com comp.com filcom.com debug.com debugx.com \
 	exe2bin.exe ibmfmt.com msfmt.com ibmedlin.com msedlin.com mssys.com ibmsys.com \
 	ver.com mem.com cls.com \
 	asm.com hex2bin.com trans.com
@@ -100,7 +100,7 @@ msdos_dist.img: msdos_base.img $(UTILITIES)
 	mcopy  -i $@ diskcopy.com ::DISKCOPY.COM
 	mcopy  -i $@ diskcomp.com ::DISKCOMP.COM
 	mcopy  -i $@ filcom.com ::FILCOM.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ mode.com ::MODE.COM
 	mcopy  -i $@ asm.com ::ASM.COM
 	mcopy  -i $@ hex2bin.com ::HEX2BIN.COM
@@ -112,7 +112,7 @@ msdos_dist.img: msdos_base.img $(UTILITIES)
 
 # Allocate MONITOR.BIN in the last 8 KiB; delete the temporary filler afterwards.
 msdos_diag.img: msdos_base.img empty.img monboot.bin monitor.bin \
-    autoexec.bat chkdsk.com msfmt.com mssys.com debug.com dosmon.com msedlin.com mem.com ver.com pce/pceinit.com pce/pceexit.com
+    autoexec.bat chkdsk.com msfmt.com mssys.com debugx.com dosmon.com msedlin.com mem.com ver.com pce/pceinit.com pce/pceexit.com
 	cp msdos_base.img $@
 	# Install the BPB while mtools updates both FAT copies.
 	dd if=empty.img of=$@ bs=512 count=1 conv=notrunc
@@ -128,7 +128,7 @@ msdos_diag.img: msdos_base.img empty.img monboot.bin monitor.bin \
 	mcopy  -i $@ chkdsk.com ::CHKDSK.COM
 	mcopy  -i $@ msfmt.com ::FORMAT.COM
 	mcopy  -i $@ mssys.com ::SYS.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ dosmon.com ::DOSMON.COM
 	mcopy  -i $@ msedlin.com ::EDLIN.COM
 	mcopy  -i $@ mem.com ::MEM.COM
@@ -161,7 +161,7 @@ msdos_full.img: msdos_base.img $(UTILITIES) $(UPX_UTILITIES)
 	mcopy  -i $@ diskcopy.com ::DISKCOPY.COM
 	mcopy  -i $@ diskcomp.com ::DISKCOMP.COM
 	mcopy  -i $@ upx/filcom.com ::FILCOM.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ mode.com ::MODE.COM
 	mcopy  -i $@ upx/trans.com ::TRANS.COM
 	mcopy  -i $@ upx/asm.com ::ASM.COM
@@ -190,7 +190,7 @@ pcdos_dist.img: pcdos_base.img $(UTILITIES)
 	mcopy  -i $@ diskcopy.com ::DISKCOPY.COM
 	mcopy  -i $@ diskcomp.com ::DISKCOMP.COM
 	mcopy  -i $@ comp.com ::COMP.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ reference/mode.com ::MODE.COM
 	mcopy  -i $@ samples/art.bas ::ART.BAS
 	mcopy  -i $@ samples/ball.bas ::BALL.BAS
@@ -211,7 +211,7 @@ pcdos_dist.img: pcdos_base.img $(UTILITIES)
 
 # Allocate MONITOR.BIN in the last 8 KiB; delete the temporary filler afterwards.
 pcdos_diag.img: pcdos_base.img empty.img monboot.bin monitor.bin \
-    autoexec.bat chkdsk.com ibmfmt.com ibmsys.com debug.com dosmon.com ibmedlin.com mem.com ver.com pce/pceinit.com pce/pceexit.com
+    autoexec.bat chkdsk.com ibmfmt.com ibmsys.com debugx.com dosmon.com ibmedlin.com mem.com ver.com pce/pceinit.com pce/pceexit.com
 	cp pcdos_base.img $@
 	# Install the BPB while mtools updates both FAT copies.
 	dd if=empty.img of=$@ bs=512 count=1 conv=notrunc
@@ -227,7 +227,7 @@ pcdos_diag.img: pcdos_base.img empty.img monboot.bin monitor.bin \
 	mcopy  -i $@ chkdsk.com ::CHKDSK.COM
 	mcopy  -i $@ ibmfmt.com ::FORMAT.COM
 	mcopy  -i $@ ibmsys.com ::SYS.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ dosmon.com ::DOSMON.COM
 	mcopy  -i $@ ibmedlin.com ::EDLIN.COM
 	mcopy  -i $@ mem.com ::MEM.COM
@@ -262,7 +262,7 @@ pcdos_full.img: pcdos_base.img $(UTILITIES) $(UPX_UTILITIES)
 	mcopy  -i $@ diskcopy.com ::DISKCOPY.COM
 	mcopy  -i $@ diskcomp.com ::DISKCOMP.COM
 	mcopy  -i $@ comp.com ::COMP.COM
-	mcopy  -i $@ debug.com ::DEBUG.COM
+	mcopy  -i $@ debugx.com ::DEBUG.COM
 	mcopy  -i $@ mode.com ::MODE.COM
 	mcopy  -i $@ upx/asm.com ::ASM.COM
 	mcopy  -i $@ upx/trans.com ::TRANS.COM
@@ -606,7 +606,16 @@ debug.exe: debug.obj
 debug.obj: debug.asm
 	emu2 bin/msmasm.exe debug,debug,debug,debug || rm -f debug.obj
 
-check-debug: debug.com
+debugx.com: debugx.exe
+	emu2 bin/exe2bin.exe debugx.exe debugx.com
+
+debugx.exe: debugx.obj
+	emu2 bin/link.exe debugx,debugx,debugx,debugx,
+
+debugx.obj: debugx.asm debug.asm
+	emu2 bin/msmasm.exe debugx,debugx,debugx,debugx || rm -f debugx.obj
+
+check-debug: debug.com debugx.com
 	cmp reference/debug.com debug.com
 	python3 tools/asm_byte_map.py --check debug
 	python3 tools/debug_smoke.py
@@ -721,7 +730,7 @@ inject-format-boot: ibmfmt.com
 	python3 tools/format_boot.py inject ibmfmt.com "$(BOOT_IMAGE)" --output format-injected.com
 
 clean:
-	rm -f monboot.bin monitor.bin monitor.raw
+	rm -f monboot.bin monitor.bin monitor.raw debugrom.raw debugrom.rom
 	rm -f $(UTILITIES) $(BOOT) $(CORE)
 	rm -f *.com
 	rm -f *.exe
@@ -746,3 +755,24 @@ diag: pcdos_diag.img
 .PHONY: check-floppy-runtime
 check-floppy-runtime: pcdos_base.img msdos_base.img ibmfmt.com msfmt.com ibmsys.com mssys.com
 	python3 tools/floppy_runtime.py
+
+# IBM PC option ROM. EXE2BIN produces a flat image assembled at offset zero.
+debugrom.obj: debugrom.asm
+	emu2 bin/msmasm.exe debugrom,debugrom,debugrom,debugrom
+	@tail -1 debugrom.lst | grep -Eq '^0[[:space:]]+0[[:space:]]*$$' || { rm -f $@; exit 1; }
+	test -s $@
+
+debugrom.exe: debugrom.obj
+	emu2 bin/link.exe debugrom,debugrom,debugrom,debugrom,
+
+debugrom.rom: debugrom.exe
+	emu2 bin/exe2bin.exe $< debugrom.raw
+	python3 -c 'from pathlib import Path; b=bytearray(Path("debugrom.raw").read_bytes()); assert b[:2]==bytes.fromhex("55aa") and len(b)==512*b[2]; b[-1]=(-sum(b[:-1])) % 256; Path("$@").write_bytes(b)'
+
+.PHONY: check-debugrom
+check-debugrom: debugrom.rom pcdos_base.img
+	python3 tools/debugrom_smoke.py
+
+.PHONY: run-debugrom
+run-debugrom: debugrom.rom pcdos_base.img
+	./debugrom
