@@ -742,3 +742,7 @@ msdos: all
 
 diag: pcdos_diag.img
 	./diag
+
+.PHONY: check-floppy-runtime
+check-floppy-runtime: pcdos_base.img msdos_base.img ibmfmt.com msfmt.com ibmsys.com mssys.com
+	python3 tools/floppy_runtime.py

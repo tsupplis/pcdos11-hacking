@@ -137,6 +137,85 @@ temporary directory and compares its output with
 `reference/command.com`. This historical build is also part of `check-parity`;
 the normal configured COMMAND build retains its enabled extensions.
 
+### FORMAT and SYS floppy runtime checks
+
+Run `make check-floppy-runtime` from the repository root with the usual build
+tools, mtools, and PCE's `pce-ibmpc` and `psi` on PATH. The test boots a
+disposable copy of the matching base image with the rebuilt utilities. Every
+FORMAT destination starts with zero-filled sectors. FORMAT creates the boot
+sector, both FATs and the root directory inside the guest.
+
+| Guest operation | 160 KiB command | 320 KiB command |
+| --- | --- | --- |
+| Data disk | `FORMAT B: /1` | `FORMAT B:` |
+| System disk | `FORMAT B: /1 /S` | `FORMAT B: /S` |
+| Update existing system files | `SYS B:` | `SYS B:` |
+| Single physical drive | `FORMAT A: /1 /S` | `FORMAT A: /S` |
+
+For the one-drive check, PCE reports one floppy drive to the BIOS. At FORMAT's
+insert-new-disk prompt, the monitor ejects the source and inserts the blank
+target in drive 0. For every system-disk boot check, the new disk starts a
+fresh PCE machine as its only mounted disk. The test accepts the date and time
+prompts, runs `DIR` and `COPY COMMAND.COM PROBE.COM`, then verifies the saved
+copy against the rebuilt command interpreter.
+
+Both geometries use 40 cylinders and eight 512-byte sectors per track. The
+160 KiB filesystem uses one head, 64 root entries, one sector per cluster and
+media byte FEh. The 320 KiB filesystem uses two heads, 112 root entries, two
+sectors per cluster and media byte FFh. The driver checks both FATs, every
+allocated and free cluster, root order, attributes, file lengths and payloads.
+It checks the complete boot sector against the matching rebuilt loader, with
+the start word at offset 3 set to 0008h or 0103h respectively.
+
+FORMAT probes head 1 of cylinder 0 even with `/1`. PCE retains those eight
+extra sectors. A flat export of all tracks occupies 164 KiB and places the
+probe track between logical cylinders 0 and 1. The test inspects the sector IDs
+and boots the original PSI image. For host inspection of the 160 KiB FAT
+filesystem, it exports head 0 with `psi target.psi -h 1 -p delete -O raw target.img`.
+This operation acts on the export.
+
+SYS fixtures start with the verified FORMAT /S filesystem. The test overwrites
+both destination payloads with A5h and adjusts both FATs and directory entries
+for the allocation and missing-file cases. It compares the whole disk after
+each command, including sector zero.
+
+Observed results (11 cases per row, 44 passed, 0 failed). The swap case
+includes layout inspection, a cold boot, DIR and the persisted COPY check.
+
+| Flavour | KiB | FORMAT | FORMAT /S | Cold boot and I/O | SYS cases | One-drive swap | Free bytes, data / system |
+| --- | ---: | --- | --- | --- | --- | --- | ---: |
+| PC DOS | 160 | Pass | Pass | Pass | 7/7 | Pass | 160,256 / 145,408 |
+| PC DOS | 320 | Pass | Pass | Pass | 7/7 | Pass | 322,560 / 307,200 |
+| MS-DOS | 160 | Pass | Pass | Pass | 7/7 | Pass | 160,256 / 145,408 |
+| MS-DOS | 320 | Pass | Pass | Pass | 7/7 | Pass | 322,560 / 307,200 |
+
+| SYS destination fixture | Guest result | Disk comparison |
+| --- | --- | --- |
+| Matching allocations | `System transferred` | Both payloads restored byte for byte |
+| DOS one cluster larger | `System transferred` | Both payloads restored, extra allocation and file length preserved |
+| BIOS missing or DOS missing (separate tests) | `No room for system on destination disk` | Entire destination identical |
+| BIOS one cluster shorter or longer, or DOS one cluster shorter (three tests) | `Incompatible system size` | Entire destination identical |
+
+Both successful updates preserved the boot sector and every byte outside the
+two transferred payloads.
+
+The run used source revision `9545acb`, PCE `20261128-42a1c9dc`, and the
+following rebuilt inputs (SHA-256).
+
+```text
+697b5fced8f03bf7f0cc6e9ecf5f4f83b2388c2e9bc46188d6b8309c97ae545b  ibmfmt.com
+eaf5e7dbd3edbef716765ffb0a7554351061a6e80af5ae4cec5707d76cb7d7e1  ibmsys.com
+f6a0c7a3093ace1568dbdc8140702dbdfae2b1cc943b9951545bdb9f49b5cfce  msfmt.com
+8517577fa0d916657fd1d96ebb950d0296595dc4084e919b2518d288c79c5222  mssys.com
+5eee14b8a0831149005c4c62e6d7c9c1c678eebb3742bbddcdc663098f81f5bd  ibmbio.com
+9e5413270bdc7449b62e47e219690c2443694eb6ba69196a5678284e2125cfbb  ibmdos.com
+b45090518dfda03b0bbbab0b4ec85912679b90ca81fdfdace90dbb04a18f4c5f  msdos.com
+763ceed526e8c22a5260f7c62117e29ad8710a70e217b422219e1d5a8452c644  ibmcmd.com
+66ea91cc73d2651fce0846bb00c7e9b3154d4d393b1528888e00840dc27802b4  mscmd.com
+24e5576ee1323c203fa14d118578c31ac8f0382e8f9c7e9de6350bd4301fbca2  ibmboot.bin
+f822aa368449571cb2d5df0120b7954da8d24a721380db90ca83a85a1d5105a2  msboot.bin
+```
+
 ### High-memory layout
 
 `HIGHMEM` is an opt-in assembly switch in the matching DOS and COMMAND
