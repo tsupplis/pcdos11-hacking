@@ -763,6 +763,10 @@ diag: pcdos_diag.img
 check-floppy-runtime: pcdos_base.img msdos_base.img ibmfmt.com msfmt.com ibmsys.com mssys.com
 	python3 tools/floppy_runtime.py
 
+.PHONY: check-editor-runtime
+check-editor-runtime: pcdos_base.img msdos_base.img
+	python3 tools/editor_runtime.py
+
 # IBM PC option ROM. EXE2BIN produces a flat image assembled at offset zero.
 debugrom.obj: debugrom.asm
 	emu2 bin/msmasm.exe debugrom,debugrom,debugrom,debugrom

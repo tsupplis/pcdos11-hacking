@@ -3301,12 +3301,14 @@ EDITUP:
 	JMP     EDITNEXT
 EDITCOPYRECALL:
 	JCXZ    EDITRECALLDONE
+	CALL    EDITHIDE
 EDITRECALL:
 	LODSB
 	STOSB
 	CALL    BUFOUT
 	INC     DH
 	LOOP    EDITRECALL
+	CALL    EDITSHOW
 EDITRECALLDONE:
 	RET
 
@@ -3375,13 +3377,22 @@ EDITSTEP:
 	INC     DI
 	CALL    BUFOUT
 	RET
+; Move the cursor to the end of the line. The text is already on screen.
 EDITFINISH:
 	CALL    EDITLIMIT
-EDITTOEND:
 	CMP     DI,BP
 	JAE     EDITATEND
-	CALL    EDITSTEP
-	JMP     SHORT EDITTOEND
+	PUSH    CX
+	PUSH    SI
+	MOV     SI,DI
+	MOV     DI,BP
+	MOV     CL,CS:[CARPOS]
+	CALL    EDITSPAN
+	MOV     CS:[CARPOS],CL
+	MOV     CX,AX
+	CALL    EDITAHEADCELLS
+	POP     SI
+	POP     CX
 EDITATEND:
 	RET
 
@@ -3391,6 +3402,12 @@ EDITWIDTH:
 	PUSH    SI
 	MOV     SI,OFFSET DOSGROUP:INBUF
 	MOV     CL,CS:[STARTPOS]
+	CALL    EDITSPAN
+	POP     SI
+	RET
+
+; Measure ES:[SI,DI) from column CL. Return cells in AX and column in CL.
+EDITSPAN:
 	XOR     AX,AX
 WIDTHLOOP:
 	CMP     SI,DI
@@ -3419,7 +3436,6 @@ WIDTHCHAR:
 	JMP     SHORT WIDTHLOOP
 WIDTHDONE:
 	XOR     CH,CH
-	POP     SI
 	RET
 
 ; Seek backwards from DI to BP, keeping the prompt and logical tab stops.
@@ -3527,15 +3543,29 @@ EDITOLDWIDTH:
 
 ; Physical cursor is at DI, before the changed suffix. Prefix is unchanged.
 ; AX = old extent, BP = desired cursor. Repaint suffix and erase stale cells.
+; The cursor is hidden unless this only erases a single cell.
 EDITPAINT:
 	PUSH    CX
 	PUSH    BP
 	PUSH    AX
-	CALL    EDITFINISH
+	CALL    EDITLIMIT
+	CMP     DI,BP
+	JAE     PAINTTAIL
+	CALL    EDITHIDE
+PAINTTAIL:
+	CMP     DI,BP
+	JAE     PAINTEDTAIL
+	CALL    EDITSTEP
+	JMP     SHORT PAINTTAIL
+PAINTEDTAIL:
 	CALL    EDITWIDTH
 	POP     CX
 	SUB     CX,AX
 	JBE     PAINTSEEK
+	CMP     CX,1
+	JBE     PAINTCELLS
+	CALL    EDITHIDE
+PAINTCELLS:
 	PUSH    CX
 	PUSH    WORD PTR CS:[CARPOS]
 PAINTERASE:
@@ -3549,17 +3579,26 @@ PAINTERASE:
 PAINTSEEK:
 	POP     BP
 	CALL    EDITRETREAT
+	CALL    EDITSHOW
 	POP     CX
 	RET
 
-; PC BIOS cursor positioning preserves wrapped text and the active page.
+; Move the cursor CX visible cells on the active BIOS text page, including
+; across wrapped rows: EDITBACKCELLS towards the start of the text on screen,
+; EDITAHEADCELLS towards its end. Preserve the DOS editor registers.
+EDITAHEADCELLS:
+	PUSH    BP
+	MOV     BP,CX
+	JMP     SHORT MOVECELLS
 EDITBACKCELLS:
+	PUSH    BP
+	MOV     BP,CX
+	NEG     BP
+MOVECELLS:
 	PUSH    AX
 	PUSH    BX
 	PUSH    CX
 	PUSH    DX
-	PUSH    BP
-	MOV     BP,CX
 	MOV     AH,0FH
 	INT     10H
 	MOV     BL,AH                   ; columns; BH is the active page
@@ -3569,20 +3608,58 @@ EDITBACKCELLS:
 	MUL     BL
 	XOR     DH,DH
 	ADD     AX,DX
-	SUB     AX,BP
-	JNC     BACKONSCREEN
+	ADD     AX,BP
+	JNS     MOVEONSCREEN
 	XOR     AX,AX
-BACKONSCREEN:
+MOVEONSCREEN:
 	DIV     BL
 	MOV     DH,AL
 	MOV     DL,AH
 	MOV     AH,02H
 	INT     10H
-	POP     BP
 	POP     DX
 	POP     CX
 	POP     BX
 	POP     AX
+	POP     BP
+	RET
+
+; Hide the BIOS cursor during a repaint, then restore its shape. Both
+; preserve the DOS editor registers. EDITSHOW does nothing unless hidden.
+EDITHIDE:
+	CMP     BYTE PTR CS:[EDITHIDDEN],0
+	JNE     EDITHIDEDONE
+	PUSH    AX
+	PUSH    BX
+	PUSH    CX
+	PUSH    DX
+	MOV     AH,0FH
+	INT     10H                     ; BH = active page
+	MOV     AH,03H
+	INT     10H                     ; CX = shape
+	MOV     CS:[EDITSHAPE],CX
+	OR      CH,20H
+	MOV     AH,01H
+	INT     10H
+	MOV     BYTE PTR CS:[EDITHIDDEN],1
+	POP     DX
+	POP     CX
+	POP     BX
+	POP     AX
+EDITHIDEDONE:
+	RET
+EDITSHOW:
+	CMP     BYTE PTR CS:[EDITHIDDEN],0
+	JE      EDITSHOWDONE
+	PUSH    AX
+	PUSH    CX
+	MOV     CX,CS:[EDITSHAPE]
+	MOV     AH,01H
+	INT     10H
+	MOV     BYTE PTR CS:[EDITHIDDEN],0
+	POP     CX
+	POP     AX
+EDITSHOWDONE:
 	RET
 	ENDIF
 BUFOUT:
@@ -3651,6 +3728,9 @@ INCHK:
 ; user CTRL-C handler wishes to continue, it must leave all registers
 ; unchanged and IRET. The function that was interrupted will simply be
 ; repeated.
+	IF      DOSEXT
+	CALL    EDITSHOW                ; a break can interrupt a hidden repaint
+	ENDIF
 	MOV     AL,3    	;Display "^C"
 	CALL    BUFOUT
 	CALL    CRLF
@@ -4247,6 +4327,8 @@ EDITOWNER DW    0
 EDITBUFFER DD   0
 EDITLENGTH DB   0
 EDITINSERT DB   0
+EDITHIDDEN DB   0                       ; cursor hidden by a repaint
+EDITSHAPE DW    0                       ; BIOS cursor shape to restore
 	ENDIF
 PFLAG   DB      0
 DIRTYDIR DB     0       	;Dirty buffer flag
