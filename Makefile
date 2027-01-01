@@ -9,7 +9,8 @@ UTILITIES=diskcopy.com diskcomp.com chkdsk.com mode.com comp.com filcom.com debu
 	ver.com mem.com cls.com \
 	asm.com hex2bin.com trans.com
 UPX_UTILITIES=upx/asm.com upx/trans.com upx/filcom.com upx/msfmt.com \
-	upx/msbasic.com upx/basic.com upx/basica.com upx/ibmfmt.com upx/vi.com
+	upx/msbasic.com upx/basic.com upx/basica.com upx/ibmfmt.com upx/vi.com \
+	upx/edix.com
 DEMOS=samples/graph.bas hello.z80 mkhello.bat ballc.com samples/ball.bas
 CORE=ibmbio.com msdos.com ibmdos.com ibmcmd.com mscmd.com
 BOOT=ibmboot.bin msboot.bin
@@ -302,6 +303,7 @@ demos.img: empty.img $(UTILITIES) $(UPX_UTILITIES) $(DEMOS)
 	mcopy  -i $@ mkhello.bat ::MKHELLO.BAT
 	mcopy  -i $@ upx/msbasic.com ::MSBASIC.COM
 	mcopy  -i $@ upx/vi.com ::VI.COM
+	mcopy  -i $@ upx/edix.com ::EDIX.COM
 	mcopy  -i $@ samples/art.bas ::ART.BAS
 	mcopy  -i $@ samples/ball.bas ::BALL.BAS
 	mcopy  -i $@ samples/calendar.bas ::CALENDAR.BAS
@@ -331,6 +333,11 @@ upx/basic.com: reference/basic.com
 	upx --8086 -o $@ $<
 
 upx/msbasic.com: extras/msbasic.com
+	mkdir -p upx
+	rm -f $@
+	upx --8086 -o $@ $<
+
+upx/edix.com: extras/edix.com
 	mkdir -p upx
 	rm -f $@
 	upx --8086 -o $@ $<

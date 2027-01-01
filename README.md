@@ -43,7 +43,7 @@ plus `turbo.img` and `demos.img`. The DOS variants build on top of `*_base.img`.
 | `msdos_full.img` | MS-DOS | Base + distribution utilities, Microsoft assembler tools, GW-BASIC, SCP tools and diagnostic helpers |
 | `msdos_diag.img` | MS-DOS | Boot-time monitor + the small diagnostic set |
 | `turbo.img` | - | Turbo Pascal 1.00A files on a formatted data disk (see [Turbo Pascal](#turbo-pascal)) |
-| `demos.img` | - | Small demo programs (msbasic, vi, mem, ballc, hello80.asm, graph.bas...) |
+| `demos.img` | - | Small demo programs (msbasic, vi, edix, mem, ballc, hello80.asm, graph.bas...) |
 
 Empty 320 KB floppy templates are generated from scratch with `dd` and
 `mformat -i`: `empty.img` is a formatted data disk; `pcdos.img` and `msdos.img`
