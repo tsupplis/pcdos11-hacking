@@ -25,10 +25,13 @@ class Monitor:
         self.work = work
         self.response()
 
-    def response(self):
+    def response(self, ran=False):
+        """Read up to the monitor prompt. After a run PCE first prints the
+        registers under a line that also starts with "-", so that reply is
+        complete only once it holds them."""
         data = bytearray()
         end = time.monotonic() + 15
-        while not data.endswith(b"\n-"):
+        while not (data.endswith(b"\n-") and (not ran or b"CS=" in data)):
             stream = self.process.stdout
             if not select.select([stream], [], [], max(0, end - time.monotonic()))[0]:
                 raise RuntimeError(f"PCE monitor timeout: {data[-500:]!r}")
@@ -41,7 +44,11 @@ class Monitor:
     def cmd(self, command):
         self.process.stdin.write((command + "\n").encode())
         self.process.stdin.flush()
-        return self.response()
+        reply = self.response(ran=command.startswith("c "))
+        # PCE ignores a key name it does not know, so the case would not run.
+        if "unknown key" in reply:
+            raise RuntimeError(f"PCE does not know the key in {command!r}")
+        return reply
 
     def wait(self, needle, limit=45):
         end = time.monotonic() + limit

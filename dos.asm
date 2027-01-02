@@ -2858,7 +2858,7 @@ NEWLIN:
 	MOV     BYTE PTR CS:[EDITINSERT],0FFH
 	ENDIF
 GETCH:
-	CALL    IN
+	CALL    READKEY
 	CMP     AL,"F"-"@"      ;Ignore ^F
 	JZ      GETCH
 	IF      DOSEXT
@@ -2968,6 +2968,9 @@ PHYCRLF:
 	ENDIF
 
 KILNEW:
+	IF      DOSEXT
+	CALL    EDITFINISH
+	ENDIF
 	MOV     AL,"\"
 	CALL    OUT
 	POP     SI
@@ -3098,7 +3101,7 @@ SKIPSTR:
 	JMP     GETCH
 
 FINDOLD:
-	CALL    IN
+	CALL    READKEY
 	MOV     CL,BL
 	SUB     CL,BH
 	JZ      NOTFND
@@ -3121,6 +3124,18 @@ RET30:  RET
 NOTFND:
 	POP     BP
 	JMP     GETCH
+
+; Wait for one key of the line. While it waits, Ctrl-C leaves the line from
+; the end of its text (EDITBREAK). BP is not preserved.
+READKEY:
+	IF      DOSEXT
+	CALL    EDITWAIT
+	ENDIF
+	CALL    IN
+	IF      DOSEXT
+	MOV     WORD PTR CS:[EDITTAIL],0
+	ENDIF
+	RET
 
 REEDIT:
 	IF      DOSEXT
@@ -3396,6 +3411,28 @@ EDITFINISH:
 EDITATEND:
 	RET
 
+; READKEY is about to wait for a key. Leave the cells between the cursor and
+; the end of the text for EDITBREAK. Preserves the editor registers.
+EDITWAIT:
+	PUSH    AX
+	CALL    EDITLIMIT
+	CMP     DI,BP
+	JAE     EDITWAITED
+	PUSH    CX
+	PUSH    SI
+	PUSH    DI
+	MOV     SI,DI
+	MOV     DI,BP
+	MOV     CL,CS:[CARPOS]
+	CALL    EDITSPAN
+	POP     DI
+	POP     SI
+	POP     CX
+	MOV     CS:[EDITTAIL],AX
+EDITWAITED:
+	POP     AX
+	RET
+
 ; Measure the prefix ending at DI. AX counts physical cells, CL follows
 ; DOS CARPOS. DEL is output without advancing the logical column.
 EDITWIDTH:
@@ -3624,6 +3661,18 @@ MOVEONSCREEN:
 	POP     BP
 	RET
 
+; Ctrl-C leaves the line from the end of its text, as Return does.
+EDITBREAK:
+	CALL    EDITSHOW
+	PUSH    CX
+	XOR     CX,CX
+	XCHG    CX,CS:[EDITTAIL]
+	JCXZ    EDITBROKEN
+	CALL    EDITAHEADCELLS
+EDITBROKEN:
+	POP     CX
+	RET
+
 ; Hide the BIOS cursor during a repaint, then restore its shape. Both
 ; preserve the DOS editor registers. EDITSHOW does nothing unless hidden.
 EDITHIDE:
@@ -3729,7 +3778,7 @@ INCHK:
 ; unchanged and IRET. The function that was interrupted will simply be
 ; repeated.
 	IF      DOSEXT
-	CALL    EDITSHOW                ; a break can interrupt a hidden repaint
+	CALL    EDITBREAK               ; show ^C after the text, cursor visible
 	ENDIF
 	MOV     AL,3    	;Display "^C"
 	CALL    BUFOUT
@@ -4329,6 +4378,7 @@ EDITLENGTH DB   0
 EDITINSERT DB   0
 EDITHIDDEN DB   0                       ; cursor hidden by a repaint
 EDITSHAPE DW    0                       ; BIOS cursor shape to restore
+EDITTAIL DW     0                       ; cells from the cursor to the end of the text, while READKEY waits
 	ENDIF
 PFLAG   DB      0
 DIRTYDIR DB     0       	;Dirty buffer flag

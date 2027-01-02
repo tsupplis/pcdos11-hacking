@@ -78,6 +78,46 @@ def check_editor(work, flavor):
         mon.type("rem recovered")
         mon.wait(prompt + "rem recovered")
         print(f"PASS {flavor} Ctrl-C and prompt recovery", flush=True)
+        # Cancel, re-edit and Ctrl-C leave the line from its end: the text
+        # stays whole, the mark follows it and the next row starts below it.
+        # PC DOS uses the IBM keys, MS-DOS its Ctrl-X and Esc sequences.
+        ibm = flavor == "pcdos"
+        line = "rem " + "c" * 90
+        first, rest = prompt + line[:78] + "\n", line[78:]
+
+        def press(*keys):
+            for key in keys:
+                mon.cmd("key " + key)
+                for _ in range(20):
+                    mon.cmd("c 20000")
+
+        def wrapped():
+            press("Return")
+            mon.type(line)
+            mon.wait(first + rest)
+            press("Home")
+
+        wrapped()
+        press("ESC" if ibm else "+Ctrl x -Ctrl")
+        mon.type("rem esc")
+        mon.wait(first + rest + "\\\n  rem esc")
+        wrapped()
+        press(*(["F5", "F3"] if ibm else ["ESC", "+Shift j -Shift", "ESC", "+Shift u -Shift"]))
+        mon.wait(first + rest + "@\n  " + line[:78] + "\n" + rest)
+        wrapped()
+        press("+Ctrl c -Ctrl")
+        mon.wait(first + rest + "^C\n\n" + prompt)
+        # Ctrl-C does the same while copy-to-character or skip-to-character
+        # waits for its character: F2 and F4, or Esc T and Esc W.
+        for fill, keys in (("d", ["F2"] if ibm else ["ESC", "+Shift t -Shift"]),
+                           ("e", ["F4"] if ibm else ["ESC", "+Shift w -Shift"])):
+            line = "rem " + fill * 90
+            first, rest = prompt + line[:78] + "\n", line[78:]
+            wrapped()
+            press(*keys)
+            press("+Ctrl c -Ctrl")
+            mon.wait(first + rest + "^C\n\n" + prompt)
+        print(f"PASS {flavor} cancel, re-edit and Ctrl-C leave a two-row line from its end", flush=True)
 
 
 if __name__ == "__main__":
